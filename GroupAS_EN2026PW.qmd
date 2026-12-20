@@ -1,0 +1,285 @@
+---
+title: 'How does the microclimate influence the lichen coverage on trees?'
+subtitle: "Effects of light, orientation and perimeter on lichen coverage"
+author: "Provide your group name here as in Group AS: Afonso Sousa 63535, Francisco Matias 61620 and Miguel Ferreira 59602"
+date: "`r format(Sys.Date(), '%d %B %Y')`"
+toc: true
+number-sections: true
+colorlinks: true
+format:
+  html: 
+    code-fold: true
+    html-math-method: katex
+    self-contained: true
+  pdf: 
+    geometry: 
+      - top=30mm
+      - left=20mm
+  docx: default
+editor: visual
+csl: mee.csl
+bibliography: ENrefs.bib
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+# Introduction (3/20)
+
+After some discussion about possible themes for the practical work, our group managed to agree on doing something regarding lichens. Lichens are essentially symbiotic associations between fungi and photoautotrophic beings, usually terrestrial algae (or cyanobacteria). They can occupy multiple ecological niches (botanically speaking) and play important roles in ecosystems, together with bryophytes (e.g.: habitat for arthropods); they are also used as bioindicators. We decided to focus on the growth of epiphytic macrolichen (which grow on the surface of other plants (typically over the stems)), that we measured in percentage of coverage on tree trunks. Working with lichens can offer some benefits, in first place due to their somewhat high availability plus ease of observation and quantification, as well as their sensitivity to light changes in the environment. Besides that, epiphytic lichens tend to spread and grow depending on the microclimatic factors found (such as light intensity, temperature, moisture, etc.) and the interactions between those factors. With that in mind, we then wondered how some of those microclimatic factors would influence the lichen coverage on trees.
+
+## Some tips
+
+These papers here might provide help and guidance for your task.
+
+- @Baillie2022 - how to start looking at the data
+
+- @Popovic2024 - overarching principles for reliable statistical ecology
+
+- @Zuur2009 - how to explore data before proper analysis
+
+- @Zuur2016 - how to report results from a regression analysis
+
+- @Broman2017 - how to organize data for further analysis
+
+These papers also provide a way for me to show you hot to have automatic references in this report. For that to happen, all the work you cite must be included in the file `ENrefs.bib`, in the bibtext format. This file as well as a formatting file `mee.cls` must be in the same folder as the quarto `.qmd` file. If you do not have a reference manager that handles `.bib` format, this is the time to get one. JABREF <https://www.jabref.org/>is a free reliable option.
+
+## The question (1/20)
+
+How does the microclimate influence the lichen coverage on trees?
+
+## The data (1/20)
+
+- the data .xlsx: Group_EN2026PW.xlsx
+- the metadata .txt: GroupAS_EN2026PW.txt
+- this report compiled as a .docx: GroupAS_EN2026PW.docx
+
+The data and all the files, including all the code, used for this project should be hosted in a github repository. This should be created under any user (if one of you has an account,m use it, if not, one of you must create one) and then in a repository named `Group*_EN2026PW.txt` where the "\*" is replaced by your moodle based group name.
+
+- Y response (continuous): Percentage of lichen coverage on the tree trunk
+
+- X1 explanatory (binary): Light exposure condition (sun or shade)
+
+- X2 explanatory (categorical): Cardinal orientation of the sampled trunk surface (North, South, East or West)
+
+- X3 explanatory (continuous): Tree trunk perimeter (cm) at 1 m above ground level.
+
+# Methods (3/20)
+
+The sampling was conducted at four different locations: Campo Grande, Oeiras, Queluz and Quinta das Conchas. A total of 140 trees were sampled, with 40 trees sampled at each location, except Oeiras, where only 20 trees were sampled. Each tree represented one sampling unit. To randomize the selection of trees, we used Google's online coin-flip tool for each tree encountered to decide whether it would be included in the sample. In cases where the trunk divided below one metre in height, the same procedure was used to randomly select which stem to sample. For each selected tree, we recorded its light exposure (sun or shade), trunk perimeter and cardinal orientation (North, East, South or West). The sampling was organized by cardinal direction, with 10 trees sampled for each orientation at each location, except in Oeiras, where 5 trees were sampled for each orientation. The trunk perimeter was measured using a measuring tape at one metre above ground level. Lichen coverage was assessed along a one-metre vertical transect, starting at ground level. Each transect was divided into 20 consecutive segments of 5 cm. For each segment, we recorded the presence (1) or absence (0) of lichens, using the right-hand side of the measuring tape as the reference. These observations were then used to calculate the percentage of lichen coverage for each tree. Trees with no lichen coverage were excluded from the sample. In trees with exposed roots, a starting point for the measurements had to be established.
+
+## Read the data in (1/20)
+
+```{r}
+library(readxl)
+
+GroupAS_EN2026PW <- read_excel("GroupAS_EN2026PW.xlsx")
+GroupAS_EN2026PW$percm <- as.numeric(GroupAS_EN2026PW$percm)
+```
+
+# Exploratory Data Analysis (4/20)
+
+In the code of this section are various plots showing the distribution of our data as well as the normality and homogeneity tests used to validate our choices of non-parametric tests, and a failed binomial regression model. While these are helpful for understanding our data and how we got to our end results, we feel that they were not a priority to show in our final output, though we ask that they be looked at nonetheless.
+
+```{r, include=FALSE}
+#Number of Sampled Trees per Location
+barplot(table(GroupAS_EN2026PW$local), main="Number of trees per location", xlab="Location", ylab="Number of trees", col="dodgerblue")
+```
+
+```{r, include=FALSE}
+#Number of Sampled Trees by Light Exposure
+barplot(table(GroupAS_EN2026PW$lumi), main="Number of trees by light exposure", xlab="Light exposure", ylab="Number of trees", col="dodgerblue",ylim=c(0,100))
+```
+
+```{r, include=FALSE}
+#Distribution of Tree Trunk Perimeter and descriptive Statistics of Tree Trunk Perimeter
+boxplot(GroupAS_EN2026PW$percm, main="Tree trunk perimeter", ylab="Perimeter (cm)", col="dodgerblue", range=0)
+
+summary(GroupAS_EN2026PW$percm)
+sd(GroupAS_EN2026PW$percm,na.rm=TRUE)
+```
+
+```{r, include=FALSE}
+#Distribution of Lichen Coverage and descriptive Statistics of Lichen Coverage
+boxplot(GroupAS_EN2026PW$percob, main="Lichen coverage", ylab="Lichen coverage (%)", col="dodgerblue", range=0)
+
+summary(GroupAS_EN2026PW$percob)
+sd(GroupAS_EN2026PW$percob)
+```
+
+```{r, echo=FALSE, out.width="50%"}
+#Lichen Coverage by Light Exposure
+boxplot(percob ~ lumi, data=GroupAS_EN2026PW, main="Lichen coverage by light exposure", xlab="Light exposure", ylab="Lichen coverage (%)", col="dodgerblue", range=0)
+```
+
+```{r, include=FALSE}
+#Normality Assessment of Lichen Coverage by Light Exposure
+by(GroupAS_EN2026PW$percob,
+   GroupAS_EN2026PW$lumi,
+   shapiro.test)
+```
+
+Comparison of Lichen Coverage between Sun and Shade Conditions
+
+```{r}
+wilcox.test(percob ~ lumi,
+            data = GroupAS_EN2026PW)
+```
+
+```{r, echo=FALSE, out.width="50%"}
+#Relationship between Tree Trunk Perimeter and Lichen Coverage
+plot(percob ~ percm, data=GroupAS_EN2026PW, main="Lichen coverage vs. trunk perimeter", xlab="Tree trunk perimeter (cm)", ylab="Lichen coverage (%)",col="dodgerblue")
+```
+
+Spearman's Rank Correlation between Trunk Perimeter and Lichen Coverage
+
+```{r}
+cor.test(GroupAS_EN2026PW$percm,
+         GroupAS_EN2026PW$percob,
+         method = "spearman",
+         use = "complete.obs")
+```
+
+```{r, echo=FALSE, out.width="50%"}
+#Lichen Coverage by Cardinal Orientation
+boxplot(percob ~ ptcard, data=GroupAS_EN2026PW, main="Lichen coverage by cardinal orientation", xlab="Cardinal orientation", ylab="Lichen coverage (%)", col="dodgerblue", range=0)
+```
+
+```{r, include=FALSE}
+#Mean Lichen Coverage by Cardinal Orientation
+aggregate(percob ~ ptcard,
+          data = GroupAS_EN2026PW,
+          mean)
+```
+
+```{r, include=FALSE}
+#Normality Assessment of Lichen Coverage by Cardinal Orientation
+by(GroupAS_EN2026PW$percob,
+   GroupAS_EN2026PW$ptcard,
+   shapiro.test)
+```
+
+```{r, include=FALSE}
+library(car)
+```
+
+```{r, include=FALSE}
+#Homogeneity of Variances across Cardinal Orientations
+leveneTest(percob ~ ptcard,
+           data = GroupAS_EN2026PW)
+```
+
+Comparison of Lichen Coverage across Cardinal Orientations
+
+```{r}
+kruskal.test(percob ~ ptcard,
+             data = GroupAS_EN2026PW)
+```
+
+```{r, include=FALSE}
+#Lichen Coverage by Cardinal Orientation under Shade
+dados_sombra <- subset(GroupAS_EN2026PW, lumi == "Sombra")
+boxplot(percob ~ ptcard, data=subset(GroupAS_EN2026PW, lumi=="Sombra"), main="Lichen coverage by orientation (Shade)", xlab="Cardinal orientation", ylab="Lichen coverage (%)", col="dodgerblue", range=0)
+```
+
+```{r, include=FALSE}
+#Lichen Coverage by Cardinal Orientation under Sun Exposure
+dados_sol <- subset(GroupAS_EN2026PW, lumi == "Sol")
+boxplot(percob ~ ptcard, data=subset(GroupAS_EN2026PW, lumi=="Sol"), main="Lichen coverage by orientation (Sun)", xlab="Cardinal orientation", ylab="Lichen coverage (%)", col="dodgerblue", range=0)
+```
+
+Kruskal–Wallis Test of Cardinal Orientation in Sun
+
+```{r}
+kruskal.test(percob ~ ptcard, data = dados_sol)
+```
+
+Kruskal–Wallis Test of Cardinal Orientation in Shade
+
+```{r}
+kruskal.test(percob ~ ptcard, data = dados_sombra)
+```
+
+```{r, include=FALSE}
+#Lichen Coverage by Study Location
+boxplot(percob ~ local, data=GroupAS_EN2026PW, main="Lichen coverage by location", xlab="Location", ylab="Lichen coverage (%)", col="dodgerblue", las=2, range=0)
+```
+
+```{r, include=FALSE}
+#Distribution of Light Exposure and Cardinal Orientation across Locations
+table(GroupAS_EN2026PW$local,
+      GroupAS_EN2026PW$lumi)
+
+table(GroupAS_EN2026PW$local,
+      GroupAS_EN2026PW$ptcard)
+```
+
+```{r, include=FALSE}
+#Multiple Binomial Regression Model
+dados_modelo <- GroupAS_EN2026PW
+
+dados_modelo$ocupados <- rowSums(dados_modelo[, 7:26])
+dados_modelo$nao_ocupados <- 20 - dados_modelo$ocupados
+
+modelo <- glm(
+  cbind(ocupados, nao_ocupados) ~ lumi + ptcard + percm + local,
+  family = binomial,
+  data = dados_modelo
+)
+
+summary(modelo)
+```
+
+```{r, include=FALSE}
+#Assessment of Overdispersion in the Binomial Model
+deviance(modelo) / df.residual(modelo)
+```
+
+Multiple Quasibinomial Regression Model
+
+```{r}
+modelo_quasi <- glm(
+  cbind(ocupados, nao_ocupados) ~ lumi + ptcard + percm + local,
+  family = quasibinomial,
+  data = dados_modelo
+)
+
+summary(modelo_quasi)
+```
+
+Overall Significance of Predictors in the Quasibinomial Model
+
+```{r}
+drop1(modelo_quasi, test = "F")
+```
+
+# Discussion (4/20)
+
+The results didn't provide sufficient statistical evidence that the analysed variables influence lichen coverage on trees. For all statistical tests performed, the significance level was set at 0.05. No significant differences were found between sun and shade exposure (Wilcoxon test, p = 0.149), and no significant correlation was found between trunk perimeter and lichen coverage (Spearman's rho = -0.0615, p = 0.472). Similarly, at the same significance level, the overall comparison between cardinal orientations showed no significant differences (Kruskal–Wallis test, p = 0.229). When cardinal orientation was analysed separately under sun and shade conditions, both Kruskal–Wallis tests produced p-values close to, but above, the 0.05 significance threshold (p = 0.058 and p = 0.054, respectively). Although the boxplots suggest different patterns between light conditions, these differences were not statistically significant. The multiple quasibinomial regression also found no significant effects of light exposure, cardinal orientation, trunk perimeter or location when considered simultaneously. However, the considerable overdispersion detected in the initial binomial model (7.04) and the possible lack of independence between the 20 segments measured on each tree represent limitations of the analysis. Furthermore, excluding trees without lichens limits the conclusions to trees where lichens were present. Other methodological limitations include the binary classification of lichen presence in 5 cm segments and the assessment of only one side of each trunk. Future studies could benefit from larger samples and more direct measurements of microclimatic variables, such as light intensity, temperature and humidity. Overall, the results do not demonstrate that microclimate has no influence on lichen coverage, but rather that no significant influence was detected with the variables and methods used in this study.
+
+## Answering the question (1/20)
+
+Although our statistical analysis did not prove effective, during field data collecting it was very evident that the microclimate does influence the lichen coverage. We noticed, for example, that some of the trees sampled had clusters of lichens much bigger on one side than the other, which was much smaller or even non-existent. It corroborates our findings when testing the cardinal directions under different light exposure conditions, which while not statistically valid at a significance level of 0.05, did seem to imply a correlation between it and the lichen coverage, especially when looking at the graphs. That is, two of our testing variables, when working together could be reasonably considered as proven to influence our response variable. To this end, our data does contain relevant information for our question. While not answered with our work, perhaps with a bigger sample size, more rigorous methodology in our field work, a different handling of the collected data and more nuanced statistical testing, our data could very likely be able to answer the question with a "yes".
+
+## If repeating the work (1/20)
+
+Our biggest roadblock both when collecting data and while doing its analysis was our response variable, the lichen coverage. Because of the context of this work, we chose to measure the coverage (a continuous variable) in 5cm segments, to cut down on time and effort during field work. While it ended up working out well, it's still a "band-aid" solution, which brought in a lot of uncertainty in our observations, and caused conflict with our GLM testing (since we still treated it as a continuous variable). If we repeated this work, we would try to more accurately measure the coverage, perhaps by measuring the actual lichens themselves, though this would require us to only consider lichen clusters (and exclude tiny lichens that were as big as 1mm, which were a big frustration point in our field work). We would also choose a different continuous variable, since perimeter was shown to not have a strong correlation with the coverage. Our initial idea with measuring the perimeter was that bigger trees would have less coverage simply due to the fact that the lichens are more spread out while our measuring transect is still the same width, though we ended up not factoring this into our analysis (since the correlation did not exist). Measuring the humidity of the air would perhaps be a more fitting continuous variable for our question. Another avenue we could take would be to measure all four cardinal directions in one tree, as opposed to having them be completely independent observations. We also noticed a lot of lichens like growing much higher on the tree, so perhaps raising the transect starting point (we noticed a lot of observations had no lichens below the 30cm point) and/or extending the transect length would be beneficial for the data.
+
+# Data collection
+
+This is not a grade section but it is mandatory. It does not contribute to the page limits above. Provide here photograph evidence of the data collection stage. We want to see you all collecting the data, the data collection setting, organisms, layout etc, and hopefully you having some fun while doing it. There is no limit to the number of photos provided, but we expect to see 3-5 photos at least where all members of the group appear in at least 1 photo.
+
+![All students collecting data.](Fotos/All%20students.jpg){width="30%"}
+
+![Data collection setting.](Fotos/Measuring%20tape.jpg){width="30%"}
+
+![Tree sampled during data collection in Queluz.](Fotos/Tree.jpg){width="30%"}
+
+![Lichens on a tree trunk.](Fotos/Lichens.jpg){width="30%"}
+
+![Data collection at Quinta das Conchas.](Fotos/Post.jpg){width="30%"}
+
+# References (1/20)
+
+*The cited references will appear here, already formatted using the Methods in Ecology and Evolution format (as per the instructions in the file mee.cls, which you do not need to touch). Use references to frame the problem, to support you research question and or discussing the results.*
